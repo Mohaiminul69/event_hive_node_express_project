@@ -51,10 +51,12 @@ export const createBooking = async (
       [ticketsBooked, eventId],
     );
 
-    // Rules 5 + 6b: insert the booking. Postgres calculates the price exactly
+    // Rules 5 + 6b: insert the booking. Postgres calculates the price exactly.
+    // $3 is used twice, so we state its type (::int) — otherwise Postgres
+    // guesses two different types for it and throws an error
     const bookingResult = await client.query(
       `INSERT INTO bookings (event_id, attendee_id, tickets_booked, total_price)
-       VALUES ($1, $2, $3, $3 * $4::numeric)
+       VALUES ($1, $2, $3::int, $3::int * $4::numeric)
        RETURNING *`,
       [eventId, userId, ticketsBooked, event.price],
     );
