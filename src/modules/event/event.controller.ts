@@ -89,3 +89,15 @@ export const updateEvent = async (req: Request, res: Response) => {
     data: event,
   });
 };
+
+export const deleteEvent = async (req: Request, res: Response) => {
+  const id = parseId(req.params.id);
+
+  await eventService.deleteEvent(id, req.user!.id);
+
+  res.status(200).json({
+    success: true,
+    message: "Event deleted successfully",
+    data: null,
+  });
+};

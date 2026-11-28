@@ -149,3 +149,35 @@ export const updateEvent = async (
 
   return result.rows[0];
 };
+
+export const deleteEvent = async (id: number, userId: number) => {
+  // 1. Exists? → 404
+  const existing = await pool.query(
+    "SELECT organizer_id FROM events WHERE id = $1",
+    [id],
+  );
+  const event = existing.rows[0];
+  if (!event) {
+    throw new AppError(404, "Event not found");
+  }
+
+  // 2. Owner? → 403
+  if (event.organizer_id !== userId) {
+    throw new AppError(403, "You can only delete your own events");
+  }
+
+  // 3. Any confirmed bookings? → 400
+  const confirmed = await pool.query(
+    "SELECT 1 FROM bookings WHERE event_id = $1 AND status = 'confirmed' LIMIT 1",
+    [id],
+  );
+  if (confirmed.rows.length > 0) {
+    throw new AppError(
+      400,
+      "Cannot delete an event that has confirmed bookings",
+    );
+  }
+
+  // 4. Delete. Cancelled bookings are removed by ON DELETE CASCADE
+  await pool.query("DELETE FROM events WHERE id = $1", [id]);
+};
