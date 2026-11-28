@@ -59,7 +59,7 @@ export const login = async (email: string, password: string) => {
   }
 
   const token = jwt.sign({ id: user.id, role: user.role }, secret, {
-    expiresIn: process.env.JWT_EXPIRES_IN as SignOptions["expiresIn"],
+    expiresIn: (process.env.JWT_EXPIRES_IN || "7d") as SignOptions["expiresIn"],
   });
 
   // Send back the user WITHOUT the password
