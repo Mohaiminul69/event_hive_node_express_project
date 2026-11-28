@@ -4,6 +4,7 @@ import {
   notFoundHandler,
 } from "./middleware/error.middleware.js";
 import authRoutes from "./modules/auth/auth.route.js";
+import eventRoutes from "./modules/event/event.route.js";
 
 const app: Express = express();
 
@@ -14,6 +15,7 @@ app.get("/", (_req: Request, res: Response) => {
 });
 
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/events", eventRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
