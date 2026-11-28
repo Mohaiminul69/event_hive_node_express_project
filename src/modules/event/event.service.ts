@@ -91,7 +91,6 @@ export const updateEvent = async (
   userId: number,
   updates: Record<string, unknown>,
 ) => {
-  // 1. Exists? → 404
   const existing = await pool.query(
     "SELECT organizer_id FROM events WHERE id = $1",
     [id],
@@ -101,13 +100,11 @@ export const updateEvent = async (
     throw new AppError(404, "Event not found");
   }
 
-  // 2. Owner? → 403
   if (event.organizer_id !== userId) {
     throw new AppError(403, "You can only update your own events");
   }
 
-  // 3. Build "SET title = $1, total_seats = $2, ..." from the fields that were sent.
-  // Column names come only from UPDATABLE_FIELDS in the controller; values are parameters.
+  // Safe: column names come only from UPDATABLE_FIELDS in the controller; values are parameters
   const setParts: string[] = [];
   const values: unknown[] = [];
 
@@ -116,7 +113,6 @@ export const updateEvent = async (
     setParts.push(`${field} = $${values.length}`);
   }
 
-  // 4. Seat rule: only when total_seats changes
   if (typeof updates.total_seats === "number") {
     const soldResult = await pool.query(
       `SELECT COALESCE(SUM(tickets_booked), 0)::int AS sold
@@ -138,7 +134,6 @@ export const updateEvent = async (
     setParts.push(`available_seats = $${values.length}`);
   }
 
-  // 5. Always refresh updated_at
   setParts.push("updated_at = NOW()");
 
   values.push(id);
@@ -151,7 +146,6 @@ export const updateEvent = async (
 };
 
 export const deleteEvent = async (id: number, userId: number) => {
-  // 1. Exists? → 404
   const existing = await pool.query(
     "SELECT organizer_id FROM events WHERE id = $1",
     [id],
@@ -161,12 +155,10 @@ export const deleteEvent = async (id: number, userId: number) => {
     throw new AppError(404, "Event not found");
   }
 
-  // 2. Owner? → 403
   if (event.organizer_id !== userId) {
     throw new AppError(403, "You can only delete your own events");
   }
 
-  // 3. Any confirmed bookings? → 400
   const confirmed = await pool.query(
     "SELECT 1 FROM bookings WHERE event_id = $1 AND status = 'confirmed' LIMIT 1",
     [id],
@@ -178,6 +170,6 @@ export const deleteEvent = async (id: number, userId: number) => {
     );
   }
 
-  // 4. Delete. Cancelled bookings are removed by ON DELETE CASCADE
+  // Remaining cancelled bookings are removed by ON DELETE CASCADE
   await pool.query("DELETE FROM events WHERE id = $1", [id]);
 };

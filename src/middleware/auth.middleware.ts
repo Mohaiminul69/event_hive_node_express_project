@@ -4,14 +4,12 @@ import { AppError } from "../utils/AppError.js";
 
 type Role = "attendee" | "organizer";
 
-// Checks the token → 401 if missing or invalid
 export const auth = (req: Request, _res: Response, next: NextFunction) => {
   const header = req.headers.authorization;
   if (!header) {
     throw new AppError(401, "Authentication token is missing");
   }
 
-  // Accept both "Bearer <token>" and "<token>"
   const token = header.startsWith("Bearer ")
     ? header.slice(7).trim()
     : header.trim();
@@ -36,7 +34,7 @@ export const auth = (req: Request, _res: Response, next: NextFunction) => {
   next();
 };
 
-// Checks the role → 403 if not allowed. Use AFTER auth.
+// Must run after auth
 export const authorize = (...roles: Role[]) => {
   return (req: Request, _res: Response, next: NextFunction) => {
     if (!req.user || !roles.includes(req.user.role)) {

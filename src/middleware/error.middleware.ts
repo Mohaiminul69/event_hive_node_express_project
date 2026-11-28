@@ -1,7 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { AppError } from "../utils/AppError.js";
 
-// Handles requests to routes that don't exist
 export const notFoundHandler = (req: Request, res: Response) => {
   res.status(404).json({
     success: false,
@@ -9,14 +8,12 @@ export const notFoundHandler = (req: Request, res: Response) => {
   });
 };
 
-// Handles every error thrown anywhere in the app
 export const errorHandler = (
   err: unknown,
   _req: Request,
   res: Response,
   _next: NextFunction,
 ) => {
-  // 1. Errors we threw on purpose
   if (err instanceof AppError) {
     const body: Record<string, unknown> = {
       success: false,
@@ -29,7 +26,7 @@ export const errorHandler = (
     return;
   }
 
-  // 2. The client sent broken JSON, e.g. { "name": }
+  // Malformed JSON body (thrown by express.json())
   if (err instanceof SyntaxError && "body" in err) {
     res
       .status(400)
@@ -37,8 +34,7 @@ export const errorHandler = (
     return;
   }
 
-  // 3. Anything else is a bug or a database failure.
-  // Log the details for you, but never send them to the client.
+  // Log details server-side only; never expose stack traces or SQL errors
   console.error(err);
   res.status(500).json({ success: false, message: "Internal server error" });
 };

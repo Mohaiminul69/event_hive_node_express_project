@@ -6,44 +6,37 @@ export const createBooking = async (
   eventId: number,
   ticketsBooked: number,
 ) => {
-  // A transaction needs one dedicated connection for all its queries
   const client = await pool.connect();
 
   try {
     await client.query("BEGIN");
 
-    // Lock the event row until COMMIT/ROLLBACK, so two people
-    // can't book the last seats at the same time
+    // FOR UPDATE locks the row until COMMIT/ROLLBACK, so two requests can't book the same last seats
     const eventResult = await client.query(
       "SELECT organizer_id, date, available_seats, price FROM events WHERE id = $1 FOR UPDATE",
       [eventId],
     );
     const event = eventResult.rows[0];
 
-    // Rule 1 → 404
     if (!event) {
       throw new AppError(404, "Event not found");
     }
-    // Rule 2 → 403
     if (event.organizer_id === userId) {
       throw new AppError(
         403,
         "Organizers cannot book tickets for their own events",
       );
     }
-    // Rule 3 → 400
     if (new Date(event.date).getTime() <= Date.now()) {
       throw new AppError(
         400,
         "Cannot book tickets for an event that has already passed",
       );
     }
-    // Rule 4 → 400
     if (event.available_seats < ticketsBooked) {
       throw new AppError(400, "Insufficient available seats for this event");
     }
 
-    // Rule 6a: take the seats
     await client.query(
       `UPDATE events
        SET available_seats = available_seats - $1, updated_at = NOW()
@@ -51,9 +44,7 @@ export const createBooking = async (
       [ticketsBooked, eventId],
     );
 
-    // Rules 5 + 6b: insert the booking. Postgres calculates the price exactly.
-    // $3 is used twice, so we state its type (::int) — otherwise Postgres
-    // guesses two different types for it and throws an error
+    // $3 is used twice, so its type must be explicit (::int) or Postgres infers two types and errors
     const bookingResult = await client.query(
       `INSERT INTO bookings (event_id, attendee_id, tickets_booked, total_price)
        VALUES ($1, $2, $3::int, $3::int * $4::numeric)
@@ -64,10 +55,10 @@ export const createBooking = async (
     await client.query("COMMIT");
     return bookingResult.rows[0];
   } catch (err) {
-    await client.query("ROLLBACK"); // undo everything since BEGIN
-    throw err; // the error middleware still sends the right response
+    await client.query("ROLLBACK");
+    throw err;
   } finally {
-    client.release(); // ALWAYS give the connection back to the pool
+    client.release();
   }
 };
 
@@ -83,7 +74,6 @@ export const getMyBookings = async (userId: number) => {
     [userId],
   );
 
-  // Reshape each flat row into the spec's format with a nested "event" object
   return result.rows.map((row) => ({
     id: row.id,
     event: {

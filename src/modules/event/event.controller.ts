@@ -64,7 +64,6 @@ export const updateEvent = async (req: Request, res: Response) => {
   const id = parseId(req.params.id);
   const body = req.body ?? {};
 
-  // Keep only the allowed fields that were actually sent
   const updates: Record<string, unknown> = {};
   for (const field of UPDATABLE_FIELDS) {
     if (body[field] !== undefined) {

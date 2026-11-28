@@ -5,7 +5,6 @@ import * as authService from "./auth.service.js";
 export const signup = async (req: Request, res: Response) => {
   const { name, email, password, role } = req.body ?? {};
 
-  // Validation → 400
   const errors: { field: string; message: string }[] = [];
 
   if (typeof name !== "string" || name.trim() === "") {
