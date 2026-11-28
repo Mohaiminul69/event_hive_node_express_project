@@ -2,37 +2,23 @@ import type { Request, Response } from "express";
 import { AppError } from "../../utils/AppError.js";
 import * as eventService from "./event.service.js";
 import { parseId } from "../../utils/parseId.js";
+import { validateEventFields } from "./event.validation.js";
 
-const isNonEmptyString = (value: unknown) =>
-  typeof value === "string" && value.trim() !== "";
+const UPDATABLE_FIELDS = [
+  "title",
+  "description",
+  "category",
+  "date",
+  "location",
+  "total_seats",
+  "price",
+];
 
 export const createEvent = async (req: Request, res: Response) => {
   const { title, description, category, date, location, total_seats, price } =
     req.body ?? {};
 
-  const errors: { field: string; message: string }[] = [];
-
-  if (!isNonEmptyString(title))
-    errors.push({ field: "title", message: "Title is required" });
-  if (!isNonEmptyString(description))
-    errors.push({ field: "description", message: "Description is required" });
-  if (!isNonEmptyString(category))
-    errors.push({ field: "category", message: "Category is required" });
-  if (!isNonEmptyString(location))
-    errors.push({ field: "location", message: "Location is required" });
-  if (typeof date !== "string" || isNaN(Date.parse(date))) {
-    errors.push({ field: "date", message: "A valid date is required" });
-  }
-  if (!Number.isInteger(total_seats) || total_seats <= 0) {
-    errors.push({
-      field: "total_seats",
-      message: "Total seats must be a whole number greater than 0",
-    });
-  }
-  if (typeof price !== "number" || price < 0) {
-    errors.push({ field: "price", message: "Price must be 0 or greater" });
-  }
-
+  const errors = validateEventFields(req.body ?? {}, false);
   if (errors.length > 0) {
     throw new AppError(400, "Validation Error", errors);
   }
@@ -70,6 +56,36 @@ export const getEventById = async (req: Request, res: Response) => {
   res.status(200).json({
     success: true,
     message: "Event retrieved successfully",
+    data: event,
+  });
+};
+
+export const updateEvent = async (req: Request, res: Response) => {
+  const id = parseId(req.params.id);
+  const body = req.body ?? {};
+
+  // Keep only the allowed fields that were actually sent
+  const updates: Record<string, unknown> = {};
+  for (const field of UPDATABLE_FIELDS) {
+    if (body[field] !== undefined) {
+      updates[field] = body[field];
+    }
+  }
+
+  if (Object.keys(updates).length === 0) {
+    throw new AppError(400, "At least one field is required to update");
+  }
+
+  const errors = validateEventFields(updates, true);
+  if (errors.length > 0) {
+    throw new AppError(400, "Validation Error", errors);
+  }
+
+  const event = await eventService.updateEvent(id, req.user!.id, updates);
+
+  res.status(200).json({
+    success: true,
+    message: "Event updated successfully",
     data: event,
   });
 };

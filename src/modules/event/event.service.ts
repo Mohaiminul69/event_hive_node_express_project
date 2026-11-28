@@ -85,3 +85,67 @@ export const getEventById = async (id: number) => {
     updated_at: row.updated_at,
   };
 };
+
+export const updateEvent = async (
+  id: number,
+  userId: number,
+  updates: Record<string, unknown>,
+) => {
+  // 1. Exists? → 404
+  const existing = await pool.query(
+    "SELECT organizer_id FROM events WHERE id = $1",
+    [id],
+  );
+  const event = existing.rows[0];
+  if (!event) {
+    throw new AppError(404, "Event not found");
+  }
+
+  // 2. Owner? → 403
+  if (event.organizer_id !== userId) {
+    throw new AppError(403, "You can only update your own events");
+  }
+
+  // 3. Build "SET title = $1, total_seats = $2, ..." from the fields that were sent.
+  // Column names come only from UPDATABLE_FIELDS in the controller; values are parameters.
+  const setParts: string[] = [];
+  const values: unknown[] = [];
+
+  for (const [field, value] of Object.entries(updates)) {
+    values.push(value);
+    setParts.push(`${field} = $${values.length}`);
+  }
+
+  // 4. Seat rule: only when total_seats changes
+  if (typeof updates.total_seats === "number") {
+    const soldResult = await pool.query(
+      `SELECT COALESCE(SUM(tickets_booked), 0)::int AS sold
+       FROM bookings
+       WHERE event_id = $1 AND status = 'confirmed'`,
+      [id],
+    );
+    const sold: number = soldResult.rows[0].sold;
+    const available = updates.total_seats - sold;
+
+    if (available < 0) {
+      throw new AppError(
+        400,
+        `Total seats cannot be lower than tickets already sold (${sold})`,
+      );
+    }
+
+    values.push(available);
+    setParts.push(`available_seats = $${values.length}`);
+  }
+
+  // 5. Always refresh updated_at
+  setParts.push("updated_at = NOW()");
+
+  values.push(id);
+  const result = await pool.query(
+    `UPDATE events SET ${setParts.join(", ")} WHERE id = $${values.length} RETURNING *`,
+    values,
+  );
+
+  return result.rows[0];
+};
