@@ -1,3 +1,4 @@
+import { AppError } from "../../utils/AppError.js";
 import { pool } from "../../config/db.js";
 
 type CreateEventInput = {
@@ -48,4 +49,39 @@ export const getAllEvents = async (search?: string) => {
     "SELECT * FROM events ORDER BY created_at DESC",
   );
   return result.rows;
+};
+
+export const getEventById = async (id: number) => {
+  const result = await pool.query(
+    `SELECT e.*, u.name AS organizer_name, u.email AS organizer_email
+     FROM events e
+     JOIN users u ON u.id = e.organizer_id
+     WHERE e.id = $1`,
+    [id],
+  );
+
+  const row = result.rows[0];
+  if (!row) {
+    throw new AppError(404, "Event not found");
+  }
+
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    category: row.category,
+    date: row.date,
+    location: row.location,
+    total_seats: row.total_seats,
+    available_seats: row.available_seats,
+    price: row.price,
+    organizer_id: row.organizer_id,
+    organizer: {
+      id: row.organizer_id,
+      name: row.organizer_name,
+      email: row.organizer_email,
+    },
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
 };

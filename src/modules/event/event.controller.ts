@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { AppError } from "../../utils/AppError.js";
 import * as eventService from "./event.service.js";
+import { parseId } from "../../utils/parseId.js";
 
 const isNonEmptyString = (value: unknown) =>
   typeof value === "string" && value.trim() !== "";
@@ -58,5 +59,17 @@ export const getAllEvents = async (req: Request, res: Response) => {
     success: true,
     message: "Events retrieved successfully",
     data: events,
+  });
+};
+
+export const getEventById = async (req: Request, res: Response) => {
+  const id = parseId(req.params.id);
+
+  const event = await eventService.getEventById(id);
+
+  res.status(200).json({
+    success: true,
+    message: "Event retrieved successfully",
+    data: event,
   });
 };
