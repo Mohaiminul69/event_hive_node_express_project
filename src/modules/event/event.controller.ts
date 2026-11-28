@@ -47,3 +47,16 @@ export const createEvent = async (req: Request, res: Response) => {
     data: event,
   });
 };
+
+export const getAllEvents = async (req: Request, res: Response) => {
+  const search =
+    typeof req.query.search === "string" ? req.query.search.trim() : "";
+
+  const events = await eventService.getAllEvents(search || undefined);
+
+  res.status(200).json({
+    success: true,
+    message: "Events retrieved successfully",
+    data: events,
+  });
+};
