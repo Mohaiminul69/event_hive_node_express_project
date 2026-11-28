@@ -37,3 +37,13 @@ export const createBooking = async (req: Request, res: Response) => {
     data: booking,
   });
 };
+
+export const getMyBookings = async (req: Request, res: Response) => {
+  const bookings = await bookingService.getMyBookings(req.user!.id);
+
+  res.status(200).json({
+    success: true,
+    message: "Bookings retrieved successfully",
+    data: bookings,
+  });
+};
