@@ -44,3 +44,26 @@ export const signup = async (req: Request, res: Response) => {
     data: user,
   });
 };
+
+export const login = async (req: Request, res: Response) => {
+  const { email, password } = req.body ?? {};
+
+  const errors: { field: string; message: string }[] = [];
+  if (typeof email !== "string" || email.trim() === "") {
+    errors.push({ field: "email", message: "Email is required" });
+  }
+  if (typeof password !== "string" || password === "") {
+    errors.push({ field: "password", message: "Password is required" });
+  }
+  if (errors.length > 0) {
+    throw new AppError(400, "Validation Error", errors);
+  }
+
+  const data = await authService.login(email, password);
+
+  res.status(200).json({
+    success: true,
+    message: "Login successful",
+    data,
+  });
+};

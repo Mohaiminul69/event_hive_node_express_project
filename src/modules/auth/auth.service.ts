@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import { pool } from "../../config/db.js";
 import { AppError } from "../../utils/AppError.js";
+import jwt, { type SignOptions } from "jsonwebtoken";
 
 type SignupInput = {
   name: string;
@@ -30,4 +31,40 @@ export const signup = async (input: SignupInput) => {
   );
 
   return result.rows[0];
+};
+
+export const login = async (email: string, password: string) => {
+  // Find the user. This time we DO select the password, to compare it.
+  const result = await pool.query(
+    "SELECT id, name, email, password, role FROM users WHERE email = $1",
+    [email],
+  );
+  const user = result.rows[0];
+
+  // Wrong email → 401
+  if (!user) {
+    throw new AppError(401, "Invalid email or password");
+  }
+
+  // Wrong password → 401 (same message!)
+  const isMatch = await bcrypt.compare(password, user.password);
+  if (!isMatch) {
+    throw new AppError(401, "Invalid email or password");
+  }
+
+  // Create the token. The payload is exactly what the spec says: { id, role }
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error("JWT_SECRET is not set");
+  }
+
+  const token = jwt.sign({ id: user.id, role: user.role }, secret, {
+    expiresIn: process.env.JWT_EXPIRES_IN as SignOptions["expiresIn"],
+  });
+
+  // Send back the user WITHOUT the password
+  return {
+    token,
+    user: { id: user.id, name: user.name, email: user.email, role: user.role },
+  };
 };
