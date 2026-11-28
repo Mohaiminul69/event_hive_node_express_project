@@ -4,3 +4,4 @@ dist
 requirement.md
 postman
 .postman
+*.pdf
