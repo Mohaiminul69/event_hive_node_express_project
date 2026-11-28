@@ -14,6 +14,7 @@ app.get("/", (_req: Request, res: Response) => {
 });
 
 app.use("/api/v1/auth", authRoutes);
+
 app.use(notFoundHandler);
 app.use(errorHandler);
 
