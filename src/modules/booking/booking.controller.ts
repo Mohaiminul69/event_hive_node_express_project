@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { AppError } from "../../utils/AppError.js";
+import { parseId } from "../../utils/parseId.js";
 import * as bookingService from "./booking.service.js";
 
 const isPositiveInt = (value: unknown) =>
@@ -45,5 +46,17 @@ export const getMyBookings = async (req: Request, res: Response) => {
     success: true,
     message: "Bookings retrieved successfully",
     data: bookings,
+  });
+};
+
+export const cancelBooking = async (req: Request, res: Response) => {
+  const id = parseId(req.params.id);
+
+  const booking = await bookingService.cancelBooking(id, req.user!.id);
+
+  res.status(200).json({
+    success: true,
+    message: "Booking cancelled successfully",
+    data: booking,
   });
 };

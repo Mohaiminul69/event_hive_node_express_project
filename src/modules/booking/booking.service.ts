@@ -88,3 +88,61 @@ export const getMyBookings = async (userId: number) => {
     created_at: row.created_at,
   }));
 };
+
+export const cancelBooking = async (bookingId: number, userId: number) => {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // Locks both the booking and its event row, so the same booking can't be cancelled twice at once
+    const bookingResult = await client.query(
+      `SELECT b.attendee_id, b.status, b.tickets_booked, b.event_id, e.date
+       FROM bookings b
+       JOIN events e ON e.id = b.event_id
+       WHERE b.id = $1
+       FOR UPDATE`,
+      [bookingId],
+    );
+    const booking = bookingResult.rows[0];
+
+    if (!booking) {
+      throw new AppError(404, "Booking not found");
+    }
+    if (booking.attendee_id !== userId) {
+      throw new AppError(403, "You can only cancel your own bookings");
+    }
+    if (booking.status === "cancelled") {
+      throw new AppError(409, "Booking is already cancelled");
+    }
+    if (new Date(booking.date).getTime() <= Date.now()) {
+      throw new AppError(
+        400,
+        "Cannot cancel a booking after the event has started",
+      );
+    }
+
+    const updated = await client.query(
+      `UPDATE bookings
+       SET status = 'cancelled', updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [bookingId],
+    );
+
+    await client.query(
+      `UPDATE events
+       SET available_seats = available_seats + $1, updated_at = NOW()
+       WHERE id = $2`,
+      [booking.tickets_booked, booking.event_id],
+    );
+
+    await client.query("COMMIT");
+    return updated.rows[0];
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+};
