@@ -8,7 +8,8 @@ A backend for community events and ticket booking. Organizers create and manage 
 | :--- | :--- |
 | **Live API** | https://eventhivenodeexpressproject.vercel.app |
 | **GitHub repository** | https://github.com/Mohaiminul69/event_hive_node_express_project |
-| **Interview video** | _Add your video link here_ |
+| **Interview video: Q1, JWT Authentication Flow** | https://drive.google.com/file/d/10ptQkQQme53TeDZij2-f6ztMwC9j-pd6/view?usp=sharing |
+| **Interview video: Q3, SQL Injection & Parameterized Queries** | https://drive.google.com/file/d/10QP2IRCCw5k3N7o3Fv-7Vi-fo0HdcLZv/view?usp=sharing |
 
 ## Tech Stack
 
